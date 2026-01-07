@@ -1,0 +1,34 @@
+name: Terraform Multi-Cloud Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      cloud:
+        description: "azure or gcp"
+        required: true
+      environment:
+        description: "dev"
+        required: true
+
+jobs:
+  terraform:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.5.7
+
+      - name: Terraform Init
+        run: terraform init
+        working-directory: envs/${{ github.event.inputs.environment }}/${{ github.event.inputs.cloud }}
+
+      - name: Terraform Plan
+        run: terraform plan
+        working-directory: envs/${{ github.event.inputs.environment }}/${{ github.event.inputs.cloud }}
+
+      - name: Terraform Apply
+        run: terraform apply -auto-approve
+        working-directory: envs/${{ github.event.inputs.environment }}/${{ github.event.inputs.cloud }}
