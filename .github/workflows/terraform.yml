@@ -15,9 +15,11 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      - uses: hashicorp/setup-terraform@v3
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: 1.5.7
 
@@ -25,10 +27,44 @@ jobs:
         run: terraform init
         working-directory: envs/${{ github.event.inputs.environment }}/${{ github.event.inputs.cloud }}
 
+      - name: Terraform Fmt Check
+        run: terraform fmt -check
+        working-directory: envs/${{ github.event.inputs.environment }}/${{ github.event.inputs.cloud }}
+
+      - name: Terraform Validate
+        run: terraform validate
+        working-directory: envs/${{ github.event.inputs.environment }}/${{ github.event.inputs.cloud }}
+
       - name: Terraform Plan
-        run: terraform plan
+        run: terraform plan -out=tfplan
+        working-directory: envs/${{ github.event.inputs.environment }}/${{ github.event.inputs.cloud }}
+
+      - name: Policy Check – Block Public Storage
+        run: |
+          terraform show -json tfplan > tfplan.json
+
+          # Azure: block public blob access
+          if jq -e '
+            .resource_changes[]
+            | select(.type=="azurerm_storage_account")
+            | select(.change.after.allow_blob_public_access==true)
+          ' tfplan.json > /dev/null; then
+            echo "Policy violation: Azure storage account allows public access"
+            exit 1
+          fi
+
+          # GCP: block public buckets
+          if jq -e '
+            .resource_changes[]
+            | select(.type=="google_storage_bucket")
+            | select(.change.after.uniform_bucket_level_access==false)
+          ' tfplan.json > /dev/null; then
+            echo "Policy violation: GCP bucket allows public access"
+            exit 1
+          fi
+
         working-directory: envs/${{ github.event.inputs.environment }}/${{ github.event.inputs.cloud }}
 
       - name: Terraform Apply
-        run: terraform apply -auto-approve
+        run: terraform apply -auto-approve tfplan
         working-directory: envs/${{ github.event.inputs.environment }}/${{ github.event.inputs.cloud }}

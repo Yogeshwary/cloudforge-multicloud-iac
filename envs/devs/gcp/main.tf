@@ -30,3 +30,8 @@ module "storage" {
   bucket_name = "cloudforge-dev-bucket-123"
   location    = "ASIA"
 }
+
+module "monitoring" {
+  source      = "../../../modules/monitoring/gcp"
+  bucket_name = module.storage.bucket_name
+}

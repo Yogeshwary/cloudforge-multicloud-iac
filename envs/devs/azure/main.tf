@@ -40,3 +40,10 @@ module "storage" {
   location       = "Central India"
   resource_group = azurerm_resource_group.this.name
 }
+
+module "monitoring" {
+  source         = "../../../modules/monitoring/azure"
+  name           = "cloudforge-law"
+  location       = var.location
+  resource_group = azurerm_resource_group.this.name
+}
